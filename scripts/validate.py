@@ -87,9 +87,11 @@ if any(key not in manifest for key in required):
 if manifest["path"] != "cosmic-mail/index.html":
     fail("cosmic-app.json path does not match Cosmic's planned apps/cosmic-mail placement")
 source = (ROOT / "app.js").read_text(encoding="utf-8")
-for marker in ("AES-GCM", "PBKDF2", "fetchWithTimeout", "lastPollByAccount", "pollAgain"):
+for marker in ("AES-GCM", "PBKDF2", "fetchWithTimeout", "lastPollByAccount", "pollAgain", "function downloadAttachment", "function attachmentRequestPath", "data-download-attachment", "function replyToMessage"):
     if marker not in source:
         fail(f"app.js is missing expected behavior: {marker}")
+if ".reader-attachments" not in (ROOT / "styles.css").read_text(encoding="utf-8"):
+    fail("attachment download styles are missing")
 if 'name="theme-color" content="#2dccff"' not in index_path.read_text(encoding="utf-8"):
     fail("theme-color should use Cosmic cyan (#2dccff)")
 print("Cosmic Mail validation passed: "

@@ -1467,3 +1467,59 @@ a { color: inherit; }
   line-height: 1.45;
 }
 .reader-loading .text-btn { margin-left: auto; }
+
+
+/* ---------------------------------------------------------------- message attachments */
+.reader-attachments {
+  display: grid;
+  gap: 8px;
+  margin: 18px 0 0;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.025);
+}
+.reader-attachments-title {
+  color: var(--faint);
+  font-size: 9px;
+  font-weight: 750;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.reader-attachment-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+.attachment-icon {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  flex: 0 0 auto;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  color: var(--mint);
+  background: var(--mint-wash);
+}
+.attachment-icon .icon { width: 15px; height: 15px; }
+.attachment-file { display: flex; flex: 1; flex-direction: column; min-width: 0; gap: 2px; }
+.attachment-file strong {
+  overflow: hidden;
+  color: var(--soft);
+  font-size: 11px;
+  font-weight: 650;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.attachment-file small { color: var(--faint); font-size: 9px; overflow-wrap: anywhere; }
+.attachment-download { flex: 0 0 auto; }
+.attachment-download:disabled { opacity: 0.45; cursor: not-allowed; }
+@media (max-width: 700px) {
+  .reader-attachment-row { gap: 7px; }
+  .attachment-download { font-size: 9px; }
+  .topbar-actions #compose-top { padding-inline: 8px; }
+}

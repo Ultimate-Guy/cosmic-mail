@@ -44,6 +44,7 @@
     pollingAccountId: null,
     pollAgain: false,
     lastPollByAccount: Object.create(null),
+    downloadingAttachmentKey: null,
     pollTimer: 0,
     statusTimer: 0
   };
@@ -188,6 +189,68 @@
     if (/^data:image\//i.test(src)) return src;
     return '';
   }
+
+  function safeAttachmentFilename(value) {
+    var name = String(value || 'attachment');
+    ['/', '\\', ':', '*', '?', '"', '<', '>', '|'].forEach(function (character) {
+      name = name.split(character).join('_');
+    });
+    name = name.replace(/[\x00-\x1f\x7f]/g, '_').replace(/\s+/g, ' ').trim();
+    name = name.replace(/[. ]+$/g, '').slice(0, 120);
+    if (!name || name === '.' || name === '..') name = 'attachment';
+    if (/^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(name)) name = '_' + name;
+    return name;
+  }
+
+  function normalizeAttachment(item, index) {
+    if (!item || typeof item !== 'object') return null;
+    var rawId = item.id == null ? item.attachmentId : item.id;
+    var id = rawId == null ? '' : String(rawId).trim();
+    var downloadUrl = String(item.downloadUrl || '').trim().slice(0, 2048);
+    if (!id && !downloadUrl) return null;
+    return {
+      id: id,
+      filename: safeAttachmentFilename(item.filename || item.name || ('attachment-' + (index + 1))),
+      contentType: String(item.contentType || item.mimeType || 'application/octet-stream').slice(0, 160),
+      disposition: String(item.disposition || '').slice(0, 32),
+      transferEncoding: String(item.transferEncoding || '').slice(0, 32),
+      related: !!item.related,
+      size: Math.max(0, Number(item.size) || 0),
+      downloadUrl: downloadUrl
+    };
+  }
+
+  function attachmentRequestPath(account, message, attachment) {
+    var provider = accountProvider(account);
+    var origin = provider === 'duck' ? 'https://api.duckmail.sbs' : 'https://api.mail.tm';
+    var raw = String(attachment && attachment.downloadUrl || '').trim();
+    if (!raw && provider === 'tm' && attachment && attachment.id !== '') {
+      return '/messages/' + encodeURIComponent(message.id) + '/attachment/' + encodeURIComponent(attachment.id);
+    }
+    if (!raw) return '';
+    try {
+      var url = new URL(raw, origin);
+      if (url.protocol !== 'https:' || url.origin !== origin || url.username || url.password) return '';
+      return url.pathname + url.search;
+    } catch (error) {
+      return '';
+    }
+  }
+
+  function formatBytes(value) {
+    var size = Math.max(0, Number(value) || 0);
+    if (!size) return 'File';
+    if (size < 1024) return size + ' B';
+    var units = ['KB', 'MB', 'GB'];
+    var amount = size / 1024;
+    var unit = units[0];
+    for (var i = 1; i < units.length && amount >= 1024; i++) {
+      amount /= 1024;
+      unit = units[i];
+    }
+    return amount.toFixed(amount >= 10 ? 0 : 1) + ' ' + unit;
+  }
+
 
   /* --------------------------------------------------------------- encryption */
   async function deriveKey(passphrase, salt, iterations) {
@@ -531,7 +594,10 @@
     var parsed = parseHtml(html);
     message.text = String(data.text || parsed.text || data.intro || message.text || '').trim();
     message.images = parsed.images;
-    message.attachments = (data.attachments || []).length;
+    message.attachments = (Array.isArray(data.attachments) ? data.attachments : [])
+      .map(normalizeAttachment)
+      .filter(Boolean);
+    message.attachmentCount = message.attachments.length || (data.hasAttachments ? 1 : 0);
     message.needDetail = false;
     message.detailError = '';
     return true;
@@ -551,6 +617,63 @@
     message.loadingDetail = false;
     if (ok) queueSave();
     renderReader();
+  }
+
+  async function downloadAttachment(messageId, attachmentIndex) {
+    var account = activeAccount();
+    var message = account ? findMessage(account, messageId) : null;
+    if (!account || !message || !account.api || !message.real) {
+      showToast('This attachment is not available from the mail provider.');
+      return;
+    }
+    var index = Number(attachmentIndex);
+    var attachments = Array.isArray(message.attachments) ? message.attachments : [];
+    if (!Number.isInteger(index) || index < 0 || index >= attachments.length) return;
+    var attachment = attachments[index];
+    var path = attachmentRequestPath(account, message, attachment);
+    if (!path) {
+      showToast('The provider did not supply a safe download link for this file.');
+      return;
+    }
+    var key = String(message.id) + ':' + index;
+    if (state.downloadingAttachmentKey) return;
+    state.downloadingAttachmentKey = key;
+    renderReader();
+    try {
+      var response = await mailRequest(account, path, {
+        headers: { Accept: 'application/octet-stream, application/pdf, image/*, text/plain, */*' }
+      });
+      if (!response.ok) {
+        if (response.status === 404 || response.status === 410) throw new Error('This attachment has expired or was removed by the provider.');
+        if (response.status === 429) throw new Error('The mail provider is busy. Wait a moment and try again.');
+        throw new Error('The attachment could not be downloaded (HTTP ' + response.status + ').');
+      }
+      var responseType = response.headers.get('Content-Type') || '';
+      if (/application\/json/i.test(responseType)) {
+        var apiError = await response.json().catch(function () { return {}; });
+        throw new Error(apiError.message || apiError.error || 'The provider returned metadata instead of a file.');
+      }
+      var blob = await response.blob();
+      if (!blob || !blob.size) throw new Error('The provider returned an empty attachment.');
+      var contentType = attachment.contentType || responseType || 'application/octet-stream';
+      var fileBlob = new Blob([blob], { type: contentType });
+      var objectUrl = URL.createObjectURL(fileBlob);
+      var link = document.createElement('a');
+      link.href = objectUrl;
+      link.download = safeAttachmentFilename(attachment.filename);
+      link.rel = 'noopener';
+      link.style.display = 'none';
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(function () { URL.revokeObjectURL(objectUrl); }, 60000);
+      showToast('Download started: ' + link.download);
+    } catch (error) {
+      showToast(error && error.message ? error.message : 'The attachment could not be downloaded.');
+    } finally {
+      state.downloadingAttachmentKey = null;
+      if (state.vault) renderReader();
+    }
   }
 
   // Save the whole message, not just the first lines, so the locked copy in
@@ -621,7 +744,8 @@
         subject: item.subject || '(no subject)',
         text: item.intro || '',
         images: [],
-        attachments: item.hasAttachments ? 1 : 0,
+        attachments: [],
+        attachmentCount: item.hasAttachments ? 1 : 0,
         read: !!item.seen,
         starred: false,
         date: item.createdAt || new Date().toISOString(),
@@ -729,6 +853,15 @@
         message.read = !!message.read;
         message.starred = !!message.starred;
         if (!message.images) message.images = [];
+        if (Array.isArray(message.attachments)) {
+          message.attachments = message.attachments.map(normalizeAttachment).filter(Boolean);
+          message.attachmentCount = message.attachments.length || (Number(message.attachmentCount) || 0);
+        } else {
+          var oldAttachmentCount = Math.max(0, Number(message.attachments) || Number(message.attachmentCount) || 0);
+          message.attachments = [];
+          message.attachmentCount = oldAttachmentCount;
+          if (oldAttachmentCount > 0 && message.real) message.needDetail = true;
+        }
       });
     });
     if (!accounts.some(function (account) { return account.id === vault.activeId; })) {
@@ -1085,8 +1218,26 @@
     }
 
     var attachmentNote = '';
-    if (message.attachments) {
-      attachmentNote = '<p class="reader-attachment-note">This message has an attachment. The free inbox does not download files yet.</p>';
+    var attachments = Array.isArray(message.attachments) ? message.attachments : [];
+    if (attachments.length) {
+      attachmentNote = '<section class="reader-attachments" aria-label="Message attachments">' +
+        '<div class="reader-attachments-title">Attachments · ' + attachments.length + '</div>' +
+        attachments.map(function (attachment, index) {
+          var key = String(message.id) + ':' + index;
+          var downloading = state.downloadingAttachmentKey === key;
+          var available = !!attachmentRequestPath(account, message, attachment);
+          return '<div class="reader-attachment-row">' +
+            '<span class="attachment-icon"><svg class="icon"><use href="#i-info"/></svg></span>' +
+            '<span class="attachment-file"><strong>' + escapeHtml(attachment.filename) + '</strong><small>' +
+              escapeHtml(attachment.contentType || 'File') + ' · ' + escapeHtml(formatBytes(attachment.size)) +
+            '</small></span>' +
+            '<button type="button" class="text-btn attachment-download" data-download-attachment="' + index + '"' +
+              (downloading || !available ? ' disabled' : '') + '>' +
+              (downloading ? 'Downloading…' : (available ? 'Download' : 'Unavailable')) +
+            '</button></div>';
+        }).join('') + '</section>';
+    } else if ((Number(message.attachmentCount) || 0) > 0) {
+      attachmentNote = '<p class="reader-attachment-note">This message says it has an attachment, but the provider did not return downloadable file details. Try loading the whole message again.</p>';
     }
 
     var detailNote = '';
@@ -1104,6 +1255,7 @@
       '<div class="reader-top-row">' +
         '<div><div class="reader-kicker">' + escapeHtml(kicker) + '</div><h2 class="reader-subject">' + escapeHtml(message.subject) + '</h2></div>' +
         '<div class="reader-actions">' +
+          (validEmail(message.fromAddress) ? '<button type="button" class="icon-btn" data-reply title="Draft a reply in your email app" aria-label="Draft a reply in your email app"><svg class="icon"><use href="#i-reply"/></svg></button>' : '') +
           '<button type="button" class="icon-btn' + (message.starred ? ' starred' : '') + '" data-star="' + escapeHtml(message.id) + '" title="' + (message.starred ? 'Unstar' : 'Star') + '" aria-label="' + (message.starred ? 'Unstar message' : 'Star message') + '"><svg class="icon"><use href="#i-star"/></svg></button>' +
           '<button type="button" class="icon-btn danger" data-delete="' + escapeHtml(message.id) + '" title="' + (isTrash ? 'Delete forever' : 'Move to trash') + '" aria-label="' + (isTrash ? 'Delete forever' : 'Move to trash') + '"><svg class="icon"><use href="#i-trash"/></svg></button>' +
         '</div>' +
@@ -1337,6 +1489,35 @@
     }
   }
 
+  function openEmailDraft(to, subject, body) {
+    var recipient = String(to || '').trim();
+    if (recipient && !validEmail(recipient)) {
+      showToast('This sender address cannot be used to start a reply.');
+      return;
+    }
+    var url = 'mailto:' + recipient +
+      '?subject=' + encodeURIComponent(String(subject || '')) +
+      '&body=' + encodeURIComponent(String(body || ''));
+    window.location.href = url;
+  }
+
+  function composeNewEmail() {
+    openEmailDraft('', '', '');
+  }
+
+  function replyToMessage(message) {
+    if (!message || !validEmail(message.fromAddress)) {
+      showToast('This sender did not provide a reply address.');
+      return;
+    }
+    var subject = String(message.subject || '');
+    if (!/^re:/i.test(subject)) subject = 'Re: ' + subject;
+    var quoted = String(message.text || '').trim().slice(0, 1800);
+    var body = '\n\n--- Original message ---\nFrom: ' + String(message.fromName || message.fromAddress) +
+      '\nDate: ' + fullDate(message.date) + '\n\n' + quoted;
+    openEmailDraft(message.fromAddress, subject, body);
+  }
+
   function copyAddress() {
     var account = activeAccount();
     if (!account) return;
@@ -1396,6 +1577,17 @@
       if (button) openMessage(button.getAttribute('data-message'));
     });
     $('#reader-article').addEventListener('click', function (event) {
+      var reply = event.target.closest('[data-reply]');
+      if (reply) {
+        var replyMessage = activeMessage();
+        if (replyMessage) replyToMessage(replyMessage);
+        return;
+      }
+      var attachment = event.target.closest('[data-download-attachment]');
+      if (attachment) {
+        downloadAttachment(state.messageId, attachment.getAttribute('data-download-attachment'));
+        return;
+      }
       var show = event.target.closest('[data-show-images]');
       if (show) {
         state.shownImages.add(show.getAttribute('data-show-images'));
@@ -1420,6 +1612,7 @@
       renderList();
     });
     $('#copy-address').addEventListener('click', copyAddress);
+    $('#compose-top').addEventListener('click', composeNewEmail);
     ['#refresh-btn', '#refresh-top'].forEach(function (selector) {
       var button = $(selector);
       if (button) button.addEventListener('click', function () { pollAll(true); });

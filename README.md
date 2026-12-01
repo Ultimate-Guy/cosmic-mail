@@ -7,6 +7,8 @@ Cosmic Mail is a static, browser-based email client with a Cosmic-inspired inter
 - Create up to five receive-only addresses and switch between them.
 - Refresh and automatically poll the active mailbox for incoming messages.
 - Browse the Inbox and Trash, search downloaded messages, and star messages.
+- Download incoming attachments through the authenticated provider API after clicking Download.
+- Compose or reply by opening a draft in the device's configured email app.
 - Keep remote images blocked until the reader explicitly chooses to load them.
 - Encrypt the local mailbox with AES-GCM (256-bit key), using a PBKDF2-SHA-256 key derived from the passcode.
 - Store the encrypted vault in IndexedDB, with migration support for the earlier localStorage vault.
@@ -14,7 +16,10 @@ Cosmic Mail is a static, browser-based email client with a Cosmic-inspired inter
 
 ## Important limitations and privacy notes
 
-- **Receiving only:** sending/replying to email is not implemented. Attachments are detected but are not downloaded or opened.
+True in-app sending from a Cosmic Mail address requires a separate outbound provider, a sender domain verified by its owner, and a server-side secret. Putting an outbound provider API key in this static frontend would expose it to every visitor.
+
+- **Provider is receive-only:** DuckMail's published API explicitly says it has no email-sending endpoint. Cosmic Mail's Compose and Reply buttons therefore open a `mailto:` draft in the device's configured email app. That app sends from its own account, not from the temporary Cosmic Mail address. This is not in-app sending.
+- **Attachments:** files can now be downloaded individually from message details. The app does not preview, execute, scan, or automatically open downloaded files. Only open files from senders you trust.
 - **External services:** new inboxes use DuckMail through the configured relay endpoint in `app.js`; older saved Mail.tm inboxes remain supported. The relay and mail providers are separate services and may process connection data (including IP addresses), mailbox details, and message content under their own policies. Cosmic Mail cannot promise that those services keep no logs.
 - **Local-only vault:** the encrypted mailbox is stored in this browser on this device. It does not sync through Cosmic Cloud or automatically move to another browser/device.
 - **No passcode recovery:** the passcode is not uploaded by this app. If it is forgotten, the encrypted local vault cannot be unlocked.
