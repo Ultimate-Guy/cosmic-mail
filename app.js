@@ -9,15 +9,17 @@
   var VAULT_KEY = 'nullmail.vault.v1';
   var MAIL_API = 'https://sczkzwfcpmngwglbydmu.supabase.co/functions/v1/null-mail-relay';
   var MAIL_PROVIDERS = { duck: '/duck', tm: '' };
+  var DUCKMAIL_DOMAIN = 'duckmail.sbs';
   function providerBase(provider) { return MAIL_API + (MAIL_PROVIDERS[provider] === '/duck' ? '/duck' : ''); }
   function accountProvider(account) { return account && account.api && account.api.provider === 'duck' ? 'duck' : 'tm'; }
   function pickDomain(list) {
-    if (!list || !list.length) return null;
+    if (!Array.isArray(list)) return null;
     for (var i = 0; i < list.length; i++) {
-      if (list[i].domain === 'duckmail.sbs') return list[i];
+      if (String(list[i] && list[i].domain || '').toLowerCase() === DUCKMAIL_DOMAIN) return list[i];
     }
-    return list[0];
+    return null;
   }
+
   var MAX_ACCOUNTS = 5;
   var KEY_ITERATIONS = 180000;
   var POLL_MS = 60000;
@@ -137,6 +139,26 @@
     }
   }
 
+  async function readProviderError(response) {
+    var raw = '';
+    try { raw = await response.text(); } catch (error) { raw = ''; }
+    var payload = null;
+    try { payload = raw ? JSON.parse(raw) : null; } catch (error) { payload = null; }
+    var detail = payload && (payload.message || payload.error_description || payload.error || payload.detail);
+    if (!detail && raw && !payload) detail = raw;
+    detail = String(detail || '').replace(/<[^>]*>/g, ' ').replace(/[\r\n\t]+/g, ' ')
+      .replace(/\s{2,}/g, ' ').replace(/Bearer\s+\S+/gi, 'Bearer [redacted]').trim().slice(0, 180);
+    return { status: response.status, detail: detail };
+  }
+
+  function makeProviderError(code, status, detail) {
+    var error = new Error(code || 'provider');
+    error.code = code || 'provider';
+    error.status = Number(status) || 0;
+    error.detail = detail || '';
+    return error;
+  }
+
   function showToast(message) {
     var toast = $('#toast');
     if (!toast) return;
@@ -172,7 +194,8 @@
   }
 
   function validLocal(local) {
-    return local.length >= 2 && local.length <= 24 &&
+    // DuckMail requires at least three characters before the @ sign.
+    return local.length >= 3 && local.length <= 24 &&
       /^[a-z0-9][a-z0-9._-]*$/.test(local) &&
       !/[._-]$/.test(local) &&
       local.indexOf('..') === -1;
@@ -447,35 +470,48 @@
 
   /* --------------------------------------------------------------- real mail */
   function setDomain(domain) {
-    state.domain = domain || '';
+    state.domain = domain || DUCKMAIL_DOMAIN;
     ['#create-domain', '#new-domain'].forEach(function (selector) {
       var el = $(selector);
-      if (el) el.textContent = domain ? '@' + domain : '@free mail';
+      if (el) el.textContent = '@' + state.domain;
     });
     var note = $('#domain-note');
     if (note) {
-      note.textContent = domain
-        ? 'Your address will end in @' + domain + ', the free mail partner\'s domain. It is not a domain owned by Cosmic, and sending is not available.'
-        : 'Free inboxes use the mail partner\'s domain, not a domain owned by Cosmic. Sending is not available.';
+      note.textContent = 'Cosmic Mail creates addresses on DuckMail’s @' + state.domain + ' domain. The mail service is operated by DuckMail, not Cosmic.';
     }
     $$('[data-demo-address]').forEach(function (el) {
-      el.textContent = el.getAttribute('data-demo-address') + '@' + (domain || 'example.invalid');
+      el.textContent = el.getAttribute('data-demo-address') + '@' + state.domain;
     });
   }
 
   async function ensureDomains() {
     if (state.domains && state.domains.length) return state.domains;
     var res = await fetchWithTimeout(providerBase('duck') + '/domains', { headers: { Accept: 'application/json' } });
-    if (!res.ok) throw new Error('domains');
-    var data = await res.json();
-    var raw = Array.isArray(data) ? data : (data['hydra:member'] || []);
+    if (!res.ok) {
+      var domainFailure = await readProviderError(res);
+      throw makeProviderError('domains', res.status, domainFailure.detail);
+    }
+    var data;
+    try { data = await res.json(); } catch (error) {
+      throw makeProviderError('domains', res.status, 'DuckMail returned an unreadable domain list.');
+    }
+    var raw = Array.isArray(data) ? data : (data && Array.isArray(data['hydra:member']) ? data['hydra:member'] : []);
     var list = raw.filter(function (item) {
-      return item && item.domain && item.isActive !== false && !item.isPrivate;
-    }).map(function (item) { return { id: item.id, domain: item.domain }; });
-    if (!list.length) throw new Error('domains');
-    state.domains = list;
-    setDomain(pickDomain(list).domain);
-    return list;
+      return item && item.domain &&
+        item.isActive !== false &&
+        item.isVerified !== false &&
+        item.isPrivate !== true &&
+        (item.ownerId === undefined || item.ownerId === null);
+    }).map(function (item) {
+      return { id: item.id, domain: String(item.domain).toLowerCase() };
+    });
+    var preferred = pickDomain(list);
+    if (!preferred) {
+      throw makeProviderError('domain-unavailable', 0, 'DuckMail is not currently listing its public ' + DUCKMAIL_DOMAIN + ' domain.');
+    }
+    state.domains = [preferred];
+    setDomain(DUCKMAIL_DOMAIN);
+    return state.domains;
   }
 
   function makePassword() {
@@ -492,16 +528,25 @@
       headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
       body: JSON.stringify({ address: address, password: password })
     });
-    if (!res.ok) throw new Error('login');
-    var data = await res.json();
-    if (!data || !data.token) throw new Error('login');
+    if (!res.ok) {
+      var failure = await readProviderError(res);
+      throw makeProviderError('login', res.status, failure.detail);
+    }
+    var data;
+    try { data = await res.json(); } catch (error) { data = null; }
+    if (!data || !data.token) {
+      throw makeProviderError('login', res.status, 'DuckMail did not return a mailbox token.');
+    }
     return data.token;
   }
 
   async function createRealAccount(local) {
     var provider = 'duck';
     var domains = await ensureDomains();
-    var domain = pickDomain(domains).domain;
+    if (!pickDomain(domains)) {
+      throw makeProviderError('domain-unavailable', 0, 'No fallback domains are used. Cosmic Mail is set to @' + DUCKMAIL_DOMAIN + '.');
+    }
+    var domain = DUCKMAIL_DOMAIN;
     var address = local + '@' + domain;
     var password = makePassword();
     var res = await fetchWithTimeout(providerBase(provider) + '/accounts', {
@@ -509,17 +554,17 @@
       headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
       body: JSON.stringify({ address: address, password: password, expiresIn: -1 })
     });
-    if (res.status === 422) {
-      var taken = new Error('taken');
-      taken.code = 'taken';
-      throw taken;
+    if (!res.ok) {
+      var failure = await readProviderError(res);
+      if (res.status === 429) throw makeProviderError('slow', res.status, failure.detail);
+      if (res.status === 409 || (res.status === 422 && /already exists|already registered|already in use|taken/i.test(failure.detail))) {
+        throw makeProviderError('taken', res.status, failure.detail);
+      }
+      if (res.status === 422 || res.status === 400) {
+        throw makeProviderError('validation', res.status, failure.detail);
+      }
+      throw makeProviderError('create', res.status, failure.detail);
     }
-    if (res.status === 429) {
-      var slow = new Error('slow');
-      slow.code = 'slow';
-      throw slow;
-    }
-    if (!res.ok) throw new Error('create');
     var token = await loginRaw(address, password, provider);
     return {
       id: uid(),
@@ -585,7 +630,7 @@
       return true;
     }
     if (!res.ok) {
-      // The free mail host is busy. Keep the first part and let them try again.
+      // The DuckMail is busy. Keep the first part and let them try again.
       message.detailError = res.status === 429 ? 'busy' : 'error';
       return false;
     }
@@ -677,7 +722,7 @@
   }
 
   // Save the whole message, not just the first lines, so the locked copy in
-  // this browser stays complete after the free mail host's short window.
+  // this browser stays complete after the DuckMail's short window.
   async function saveBodies(account) {
     var pending = account.messages.filter(function (message) {
       return message.real && message.needDetail && !message.loadingDetail && !message.autoFailed && message.folder === 'inbox';
@@ -814,7 +859,7 @@
     } catch (error) {
       live = false;
       label = error && error.code === 'slow'
-        ? 'The free mail host is busy. We will try again in a minute.'
+        ? 'The DuckMail is busy. We will try again in a minute.'
         : (error && error.code === 'timeout'
           ? 'The mail service took too long to respond. Try again in a moment.'
           : 'The mail service could not be reached. We will try again.');
@@ -979,12 +1024,25 @@
 
   /* --------------------------------------------------------------- auth actions */
   function createErrorMessage(error) {
-    if (navigator.onLine === false) return 'You appear to be offline. Reconnect and try again.';
-    if (error && error.code === 'taken') return 'That address is already taken on the free mail host. Try another name.';
-    if (error && error.code === 'slow') return 'The free mail host is busy. Wait a minute and try again.';
-    if (error && error.code === 'timeout') return 'The mail service took too long to respond. Check your connection and try again.';
-    if (error && error.message === 'login') return 'The inbox was made but could not be opened. Refresh the page and try again.';
-    return 'The mail service could not be reached. Check your connection and try again.';
+    if (navigator.onLine === false) return 'You are offline. Reconnect and try again.';
+    if (error && error.code === 'domain-unavailable') return 'DuckMail is not currently listing @' + DUCKMAIL_DOMAIN + '. Cosmic Mail will not switch you to a different domain.';
+    if (error && error.code === 'domains') return 'Could not load DuckMail domains' +
+      (error.status ? ' (HTTP ' + error.status + ')' : '') +
+      (error.detail ? ': ' + error.detail : '. Check your connection and try again.');
+    if (error && error.code === 'taken') return 'That @' + DUCKMAIL_DOMAIN + ' address is already taken. Choose another name.';
+    if (error && error.code === 'validation') return 'DuckMail rejected this address' +
+      (error.status ? ' (HTTP ' + error.status + ')' : '') +
+      (error.detail ? ': ' + error.detail : '. Use a name with at least 3 characters.');
+    if (error && error.code === 'slow') return 'DuckMail is rate-limiting account creation. Wait a moment and try again.' +
+      (error.detail ? ' ' + error.detail : '');
+    if (error && error.code === 'timeout') return 'DuckMail did not respond within 15 seconds. Try again in a moment.';
+    if (error && error.code === 'login') return 'DuckMail created the address but sign-in failed' +
+      (error.status ? ' (HTTP ' + error.status + ')' : '') +
+      (error.detail ? ': ' + error.detail : '. The address may already exist; try another name if it repeats.');
+    if (error && error.code === 'create') return 'DuckMail could not create that address' +
+      (error.status ? ' (HTTP ' + error.status + ')' : '') +
+      (error.detail ? ': ' + error.detail : '. Check the name and try again.');
+    return 'Could not connect to DuckMail. Check your connection and try again.';
   }
 
   async function handleCreate(event) {
@@ -1004,12 +1062,12 @@
       return;
     }
     if (!validLocal(local)) {
-      setError('#create-error', 'Use 2–24 letters, numbers, dots or dashes for the address name.');
+      setError('#create-error', 'Use 3–24 letters, numbers, dots or dashes for the address name.');
       $('#create-local').focus();
       return;
     }
-    if (pass.length < 10) {
-      setError('#create-error', 'Use at least 10 characters for your passcode.');
+    if (pass.length < 6) {
+      setError('#create-error', 'Use at least 6 characters for your passcode.');
       $('#create-pass').focus();
       return;
     }
@@ -1244,7 +1302,7 @@
     if (message.needDetail) {
       var detailCopy = message.loadingDetail
         ? 'Loading the rest of this message…'
-        : (message.detailError === 'busy' ? 'The free mail host is busy. Wait a minute, then try again.' : 'Showing the first part of this message.');
+        : (message.detailError === 'busy' ? 'The DuckMail is busy. Wait a minute, then try again.' : 'Showing the first part of this message.');
       detailNote = '<div class="reader-loading"><span>' + escapeHtml(detailCopy) + '</span>' +
         (message.loadingDetail ? '' : '<button type="button" class="text-btn" data-load-detail="' + escapeHtml(message.id) + '">Load the whole message</button>') +
         '</div>';
@@ -1450,7 +1508,7 @@
       return;
     }
     if (!validLocal(local)) {
-      setError('#new-address-error', 'Use 2–24 letters, numbers, dots or dashes for the address name.');
+      setError('#new-address-error', 'Use 3–24 letters, numbers, dots or dashes for the address name.');
       $('#new-local').focus();
       return;
     }
