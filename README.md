@@ -48,4 +48,4 @@ node --check app.js
 python scripts/validate.py
 ```
 
-GitHub Actions runs the same checks on pushes and pull requests to `main`.
+GitHub Actions runs the syntax and structural checks on pushes and pull requests to `main`. It also runs a live DuckMail/CORS smoke test as an advisory check, because a third-party relay outage should not block unrelated app changes.

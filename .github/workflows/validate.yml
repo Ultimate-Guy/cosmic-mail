@@ -25,5 +25,6 @@ jobs:
         run: node --check app.js
       - name: Validate static app structure
         run: python scripts/validate.py
-      - name: Smoke-test DuckMail relay and browser account-creation CORS
+      - name: Smoke-test DuckMail relay and browser account-creation CORS (advisory)
+        continue-on-error: true
         run: node scripts/smoke-duckmail.mjs
