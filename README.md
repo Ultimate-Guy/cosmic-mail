@@ -1,2 +1,47 @@
-# null-mail
-Private email with no IP logs, no tracking and webmail encrypted to your own key. Free forever.
+# Cosmic Mail
+
+Cosmic Mail is a static, browser-based email client with a Cosmic-inspired interface. It can create receive-only inboxes through the configured external mail relay and keeps a local encrypted copy of messages in the current browser.
+
+## Features
+
+- Create up to five receive-only addresses and switch between them.
+- Refresh and automatically poll the active mailbox for incoming messages.
+- Browse the Inbox and Trash, search downloaded messages, and star messages.
+- Keep remote images blocked until the reader explicitly chooses to load them.
+- Encrypt the local mailbox with AES-GCM (256-bit key), using a PBKDF2-SHA-256 key derived from the passcode.
+- Store the encrypted vault in IndexedDB, with migration support for the earlier localStorage vault.
+- Show connection status, handle offline/reconnect events, and abort stalled mail-service requests.
+
+## Important limitations and privacy notes
+
+- **Receiving only:** sending/replying to email is not implemented. Attachments are detected but are not downloaded or opened.
+- **External services:** new inboxes use DuckMail through the configured relay endpoint in `app.js`; older saved Mail.tm inboxes remain supported. The relay and mail providers are separate services and may process connection data (including IP addresses), mailbox details, and message content under their own policies. Cosmic Mail cannot promise that those services keep no logs.
+- **Local-only vault:** the encrypted mailbox is stored in this browser on this device. It does not sync through Cosmic Cloud or automatically move to another browser/device.
+- **No passcode recovery:** the passcode is not uploaded by this app. If it is forgotten, the encrypted local vault cannot be unlocked.
+- **Provider retention:** message retention is controlled by the external provider and can change. Cosmic Mail tries to download messages into the local vault, but a message may expire or be removed before it is collected. The local vault is not a guaranteed backup.
+- **Not for sensitive mail:** this is a lightweight client built around third-party temporary-mail services, not a hardened or independently audited email provider.
+
+## Run locally
+
+The project has no build step or package dependencies. Serve this folder over HTTP or HTTPS (for example, `python -m http.server 8000`) and open `http://localhost:8000`. A secure browser context is required for the Web Crypto APIs used by the vault; localhost is treated as secure by modern browsers.
+
+## Add it to Cosmic later
+
+The `cosmic-app.json` file contains a registry entry matching Cosmic's current `apps/apps.json` format. When integrating it:
+
+1. Copy the contents of this repository into `apps/cosmic-mail/` in the Cosmic repository.
+2. Add the object from `cosmic-app.json` to Cosmic's `apps/apps.json`.
+3. Keep `index.html`, `app.js`, and `styles.css` together. Their references are relative, so the app continues to work from the nested app directory and inside Cosmic's app wrapper.
+
+Cosmic Mail deliberately keeps its mailbox in its own encrypted IndexedDB vault. It does not replace, mirror, or alter Cosmic's existing account, profile, or cloud-save systems.
+
+## Validation
+
+Run:
+
+```sh
+node --check app.js
+python scripts/validate.py
+```
+
+GitHub Actions runs the same checks on pushes and pull requests to `main`.

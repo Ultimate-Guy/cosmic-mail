@@ -1,0 +1,15 @@
+{
+  "name": "Cosmic Mail",
+  "description": "A Cosmic-themed, receive-only email client with an encrypted local mailbox.",
+  "path": "cosmic-mail/index.html",
+  "entry": "",
+  "icon": "fas fa-envelope",
+  "category": "Communication",
+  "tags": [
+    "email",
+    "mail",
+    "privacy",
+    "communication"
+  ],
+  "featured": false
+}

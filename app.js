@@ -1,4 +1,4 @@
-/* Null Mail — a free private inbox that lives in this browser.
+/* Cosmic Mail — a receive-only inbox that lives in this browser.
    New addresses receive mail through the free DuckMail API; addresses made
    earlier stay on Mail.tm. The mailbox login and the downloaded messages are
    saved with AES-GCM, keyed from the user's passcode. There is no server of
@@ -41,7 +41,9 @@
     domains: null,
     domain: '',
     polling: false,
-    lastPollAt: 0,
+    pollingAccountId: null,
+    pollAgain: false,
+    lastPollByAccount: Object.create(null),
     pollTimer: 0,
     statusTimer: 0
   };
@@ -108,6 +110,30 @@
 
   function delay(ms) {
     return new Promise(function (resolve) { window.setTimeout(resolve, ms); });
+  }
+
+  var REQUEST_TIMEOUT_MS = 15000;
+
+  async function fetchWithTimeout(url, options) {
+    var controller = typeof AbortController === 'function' ? new AbortController() : null;
+    var requestOptions = Object.assign({}, options || {});
+    var timer = 0;
+    if (controller) {
+      requestOptions.signal = controller.signal;
+      timer = window.setTimeout(function () { controller.abort(); }, REQUEST_TIMEOUT_MS);
+    }
+    try {
+      return await fetch(url, requestOptions);
+    } catch (error) {
+      if (error && error.name === 'AbortError') {
+        var timeout = new Error('timeout');
+        timeout.code = 'timeout';
+        throw timeout;
+      }
+      throw error;
+    } finally {
+      if (timer) window.clearTimeout(timer);
+    }
   }
 
   function showToast(message) {
@@ -366,17 +392,17 @@
     var note = $('#domain-note');
     if (note) {
       note.textContent = domain
-        ? 'Your address will end in @' + domain + ', the free mail partner\'s domain. It is not @null.com, and sending is not part of the free plan.'
-        : 'Free inboxes use the mail partner\'s domain, not null.com. Sending is not part of the free plan.';
+        ? 'Your address will end in @' + domain + ', the free mail partner\'s domain. It is not a domain owned by Cosmic, and sending is not available.'
+        : 'Free inboxes use the mail partner\'s domain, not a domain owned by Cosmic. Sending is not available.';
     }
     $$('[data-demo-address]').forEach(function (el) {
-      el.textContent = el.getAttribute('data-demo-address') + '@' + (domain || 'null.mail');
+      el.textContent = el.getAttribute('data-demo-address') + '@' + (domain || 'example.invalid');
     });
   }
 
   async function ensureDomains() {
     if (state.domains && state.domains.length) return state.domains;
-    var res = await fetch(providerBase('duck') + '/domains', { headers: { Accept: 'application/json' } });
+    var res = await fetchWithTimeout(providerBase('duck') + '/domains', { headers: { Accept: 'application/json' } });
     if (!res.ok) throw new Error('domains');
     var data = await res.json();
     var raw = Array.isArray(data) ? data : (data['hydra:member'] || []);
@@ -398,7 +424,7 @@
   }
 
   async function loginRaw(address, password, provider) {
-    var res = await fetch(providerBase(provider) + '/token', {
+    var res = await fetchWithTimeout(providerBase(provider) + '/token', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
       body: JSON.stringify({ address: address, password: password })
@@ -415,7 +441,7 @@
     var domain = pickDomain(domains).domain;
     var address = local + '@' + domain;
     var password = makePassword();
-    var res = await fetch(providerBase(provider) + '/accounts', {
+    var res = await fetchWithTimeout(providerBase(provider) + '/accounts', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
       body: JSON.stringify({ address: address, password: password, expiresIn: -1 })
@@ -450,7 +476,7 @@
     }
     var provider = accountProvider(account);
     if (account.api && account.api.token) headers.Authorization = 'Bearer ' + account.api.token;
-    var res = await fetch(providerBase(provider) + path, {
+    var res = await fetchWithTimeout(providerBase(provider) + path, {
       method: opts.method || 'GET',
       headers: headers,
       body: opts.body
@@ -631,15 +657,29 @@
   }
 
   async function pollAll(manual) {
-    if (!state.vault || state.polling) return;
-    if (!manual && Date.now() - state.lastPollAt < 20000) return;
-    state.lastPollAt = Date.now();
+    if (!state.vault) return;
     var account = activeAccount();
-    if (!account || !account.api) {
-      if (manual) setStatus('This address is an old demo and cannot receive mail. Create a new address to go live.');
+    if (!account) return;
+
+    // A switch during an in-flight refresh queues one pass for the newly selected address.
+    if (state.polling) {
+      if (account.id !== state.pollingAccountId) state.pollAgain = true;
       return;
     }
+    if (!account.api) {
+      if (manual) setStatus('This is an older demo address and cannot receive mail. Create a new address to receive messages.');
+      return;
+    }
+    if (navigator.onLine === false) {
+      if (manual) setStatus('You are offline. Reconnect before checking for mail.');
+      return;
+    }
+    var lastPollAt = state.lastPollByAccount[account.id] || 0;
+    if (!manual && Date.now() - lastPollAt < 20000) return;
+    state.lastPollByAccount[account.id] = Date.now();
+
     state.polling = true;
+    state.pollingAccountId = account.id;
     setRefreshing(true);
     if (manual) setStatus('Checking for new mail…');
     var label = 'Up to date.';
@@ -651,11 +691,19 @@
       live = false;
       label = error && error.code === 'slow'
         ? 'The free mail host is busy. We will try again in a minute.'
-        : 'The free mail host did not answer. We will try again.';
+        : (error && error.code === 'timeout'
+          ? 'The mail service took too long to respond. Try again in a moment.'
+          : 'The mail service could not be reached. We will try again.');
+    } finally {
+      state.polling = false;
+      state.pollingAccountId = null;
+      setRefreshing(false);
     }
-    state.polling = false;
-    setRefreshing(false);
     setStatus(label, live);
+    if (state.pollAgain && state.vault) {
+      state.pollAgain = false;
+      pollAll(false);
+    }
   }
 
   function startPolling() {
@@ -741,7 +789,7 @@
     );
     setError('#create-error', '');
     setError('#unlock-error', '');
-    document.title = 'Null Mail — private email, free forever';
+    document.title = 'Cosmic Mail — private email, free forever';
   }
 
   function showUnlock(message) {
@@ -757,7 +805,7 @@
     );
     setError('#unlock-error', '');
     setError('#create-error', '');
-    document.title = 'Unlock — Null Mail';
+    document.title = 'Unlock — Cosmic Mail';
     window.setTimeout(function () {
       var input = $('#unlock-pass');
       if (input) input.focus();
@@ -779,7 +827,7 @@
     state.shownImages.clear();
     var search = $('#search');
     if (search) search.value = '';
-    document.title = 'Inbox — Null Mail';
+    document.title = 'Inbox — Cosmic Mail';
     render();
     window.scrollTo(0, 0);
   }
@@ -798,10 +846,12 @@
 
   /* --------------------------------------------------------------- auth actions */
   function createErrorMessage(error) {
+    if (navigator.onLine === false) return 'You appear to be offline. Reconnect and try again.';
     if (error && error.code === 'taken') return 'That address is already taken on the free mail host. Try another name.';
     if (error && error.code === 'slow') return 'The free mail host is busy. Wait a minute and try again.';
+    if (error && error.code === 'timeout') return 'The mail service took too long to respond. Check your connection and try again.';
     if (error && error.message === 'login') return 'The inbox was made but could not be opened. Refresh the page and try again.';
-    return 'The free mail host did not answer. Check your connection and try again.';
+    return 'The mail service could not be reached. Check your connection and try again.';
   }
 
   async function handleCreate(event) {
@@ -825,8 +875,8 @@
       $('#create-local').focus();
       return;
     }
-    if (pass.length < 6) {
-      setError('#create-error', 'Use at least 6 characters for your passcode.');
+    if (pass.length < 10) {
+      setError('#create-error', 'Use at least 10 characters for your passcode.');
       $('#create-pass').focus();
       return;
     }
@@ -1383,6 +1433,15 @@
     $('#lock-btn').addEventListener('click', lockMailbox);
 
     window.addEventListener('focus', function () { if (state.vault) pollAll(false); });
+    window.addEventListener('offline', function () {
+      if (state.vault) setStatus('You are offline. Reconnect to check for mail.');
+    });
+    window.addEventListener('online', function () {
+      if (state.vault) {
+        setStatus('Connection restored. Checking mail…');
+        pollAll(true);
+      }
+    });
     document.addEventListener('visibilitychange', function () {
       if (!document.hidden && state.vault) pollAll(false);
     });
