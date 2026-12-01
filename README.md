@@ -9,7 +9,7 @@ Cosmic Mail is a static, browser-based email client with a Cosmic-inspired inter
 
 - Create up to five receive-only @duckmail.sbs addresses and switch between them.
 - Refresh and automatically poll the active mailbox for incoming messages.
-- Browse the Inbox and Trash, search downloaded messages, and star messages.
+- Browse the Inbox, Starred, and Trash, and search downloaded message content, senders, recipients, and subjects.
 - Download incoming attachments through the authenticated provider API after clicking Download.
 - Compose or reply by opening a draft in the device's configured email app.
 - Keep remote images blocked until the reader explicitly chooses to load them.
@@ -33,15 +33,11 @@ True in-app sending from a Cosmic Mail address requires a separate outbound prov
 
 The project has no build step or package dependencies. Serve this folder over HTTP or HTTPS (for example, `python -m http.server 8000`) and open `http://localhost:8000`. A secure browser context is required for the Web Crypto APIs used by the vault; localhost is treated as secure by modern browsers.
 
-## Add it to Cosmic later
+## Cosmic app integration
 
-The `cosmic-app.json` file contains a registry entry matching Cosmic's current `apps/apps.json` format. When integrating it:
+The `cosmic-app.json` file contains the registry entry for Cosmic's `apps/apps.json` format. Place the app files together at `apps/cosmic-mail/` and add that registry object when updating the Cosmic catalog. The HTML references local CSS and JavaScript with relative paths, so they continue to resolve from the nested app path and an embedded app view. No parent-app globals or Cosmic account credentials are required.
 
-1. Copy the contents of this repository into `apps/cosmic-mail/` in the Cosmic repository.
-2. Add the object from `cosmic-app.json` to Cosmic's `apps/apps.json`.
-3. Keep `index.html`, `app.js`, and `styles.css` together. Their references are relative, so the app continues to work from the nested app directory and inside Cosmic's app wrapper.
-
-Cosmic Mail deliberately keeps its mailbox in its own encrypted IndexedDB vault. It does not replace, mirror, or alter Cosmic's existing account, profile, or cloud-save systems.
+Cosmic Mail deliberately keeps its mailbox in its own encrypted IndexedDB vault. It does not replace, mirror, or alter Cosmic's existing account, profile, or cloud-save systems. Browser storage can be partitioned when an app is embedded; users may need to keep the app in the same browser context to retain its local vault.
 
 ## Validation
 
@@ -52,4 +48,4 @@ node --check app.js
 python scripts/validate.py
 ```
 
-GitHub Actions runs the same checks on pushes and pull requests to `main`.
+GitHub Actions runs the syntax and structural checks on pushes and pull requests to `main`. It also runs a live DuckMail/CORS smoke test as an advisory check, because a third-party relay outage should not block unrelated app changes.

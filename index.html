@@ -7,8 +7,8 @@
 <meta name="description" content="A Cosmic-themed DuckMail inbox using @duckmail.sbs, with local encrypted storage.">
 <meta name="theme-color" content="#2dccff">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230a111b'/%3E%3Cpath d='M17 23h30v19a3 3 0 0 1-3 3H20a3 3 0 0 1-3-3V23Z' fill='none' stroke='%232dccff' stroke-width='3'/%3E%3Cpath d='m18 25 14 11 14-11' fill='none' stroke='%232dccff' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="styles.css?v=attachments-reply-v2">
-<script src="app.js?v=duckmail-account-fix-v3" defer></script>
+<link rel="stylesheet" href="styles.css?v=cosmic-mail-v4">
+<script src="app.js?v=cosmic-mail-v4" defer></script>
 </head>
 <body>
 
@@ -199,7 +199,9 @@
       <button type="button" class="folder-btn active" data-folder="inbox">
         <svg class="icon"><use href="#i-inbox"/></svg><span>Inbox</span><span class="folder-count" id="inbox-count">0</span>
       </button>
-
+      <button type="button" class="folder-btn" data-folder="starred">
+        <svg class="icon"><use href="#i-star"/></svg><span>Starred</span><span class="folder-count" id="starred-count">0</span>
+      </button>
       <button type="button" class="folder-btn" data-folder="trash">
         <svg class="icon"><use href="#i-trash"/></svg><span>Trash</span>
       </button>
@@ -281,7 +283,7 @@
     <div class="modal-icon"><svg class="icon"><use href="#i-plus"/></svg></div>
     <span class="eyebrow">ADD AN ADDRESS</span>
     <h2 id="new-address-title">Another quiet inbox.</h2>
-    <p class="modal-sub">You can keep up to five addresses open at once. This one gets its own real inbox on the DuckMail.</p>
+    <p class="modal-sub">You can keep up to five addresses open at once. This one gets its own real inbox through DuckMail.</p>
     <form id="new-address-form" novalidate>
       <label class="field">
         <span>New address</span>
@@ -310,7 +312,7 @@
       <li><svg class="icon"><use href="#i-info"/></svg><span><strong>Third-party mail services.</strong> New mailboxes use DuckMail through the configured relay; older saved mailboxes may use Mail.tm. Those services process connection data, mailbox details, and message content under their own policies. Do not use this app for sensitive or confidential email.</span></li>
       <li><svg class="icon"><use href="#i-check"/></svg><span><strong>Images are blocked.</strong> Pictures do not load until you choose to show them for a message.</span></li>
       <li><svg class="icon"><use href="#i-check"/></svg><span><strong>Encrypted on this device.</strong> Your mailbox is saved with a key derived from your passcode, not as readable mail.</span></li>
-      <li><svg class="icon"><use href="#i-info"/></svg><span><strong>How long mail stays.</strong> Real mail is handled by DuckMails: DuckMail for new addresses and Mail.tm for older ones. Retention is controlled by each provider and can change. Cosmic Mail tries to download messages into this browser's encrypted vault, but a message may expire or be removed before it is collected. Open the app regularly; this is not a guaranteed backup.</span></li>
+      <li><svg class="icon"><use href="#i-info"/></svg><span><strong>How long mail stays.</strong> Real mail is handled by external providers: DuckMail for new addresses and Mail.tm for older ones. Retention is controlled by each provider and can change. Cosmic Mail tries to download messages into this browser's encrypted vault, but a message may expire or be removed before it is collected. Open the app regularly; this is not a guaranteed backup.</span></li>
       <li><svg class="icon"><use href="#i-info"/></svg><span><strong>Sending and replies.</strong> The connected mailbox APIs support receiving and reading mail, not sending from these temporary addresses. Compose and Reply open a draft in your device's email app; that app sends using its own account, not your Cosmic Mail address.</span></li>
       <li><svg class="icon"><use href="#i-check"/></svg><span><strong>Attachments.</strong> Download buttons save message attachments to your device. Only open files from senders you trust.</span></li>
       <li><svg class="icon"><use href="#i-info"/></svg><span><strong>About the address.</strong> The free plan gives you an address on the partner's domain, not a Cosmic-owned domain, because null.com belongs to someone else.</span></li>
