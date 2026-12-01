@@ -132,13 +132,17 @@ a { color: inherit; }
   min-height: 100vh;
   overflow: hidden;
   background:
-    radial-gradient(ellipse 80% 55% at 72% 8%, rgba(67, 140, 133, 0.14), transparent 65%),
+    radial-gradient(circle at 79% 13%, rgba(45, 204, 255, 0.13) 0 1px, transparent 2px),
+    radial-gradient(circle at 17% 30%, rgba(169, 234, 255, 0.22) 0 1px, transparent 2px),
+    radial-gradient(circle at 36% 72%, rgba(45, 204, 255, 0.16) 0 1px, transparent 2px),
+    radial-gradient(ellipse 80% 55% at 72% 8%, rgba(37, 111, 162, 0.2), transparent 65%),
     radial-gradient(ellipse 65% 50% at 5% 45%, rgba(30, 74, 95, 0.2), transparent 70%),
     linear-gradient(160deg, #050b12 0%, #08131d 48%, #071019 100%);
+  background-size: 97px 103px, 149px 137px, 181px 167px, auto, auto, auto;
 }
 .ambient { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
 .orb { position: absolute; border-radius: 50%; filter: blur(80px); opacity: 0.36; }
-.orb-a { width: 440px; height: 440px; right: 7%; top: 6%; background: rgba(64, 181, 162, 0.22); }
+.orb-a { width: 440px; height: 440px; right: 7%; top: 6%; background: rgba(45, 204, 255, 0.22); }
 .orb-b { width: 340px; height: 340px; left: -8%; top: 46%; background: rgba(87, 126, 157, 0.2); }
 .grid-lines {
   position: absolute;
@@ -242,7 +246,7 @@ a { color: inherit; }
   justify-content: center;
   border-radius: 50%;
   border: 2px solid var(--bg);
-  background: linear-gradient(145deg, #214c4b, #13312f);
+  background: linear-gradient(145deg, #16465c, #102b40);
   color: var(--mint-bright);
   font-size: 10px;
   font-weight: 750;
@@ -378,7 +382,7 @@ a { color: inherit; }
   border-radius: 11px;
   padding: 13px 16px;
   margin-top: 3px;
-  background: linear-gradient(135deg, #a0ffe9, #63ddc5);
+  background: linear-gradient(135deg, #b9efff, #2dccff);
   color: var(--mint-ink);
   font-size: 12.5px;
   font-weight: 800;
@@ -481,7 +485,7 @@ a { color: inherit; }
   border: 1px solid var(--line);
   border-radius: 26px;
   background:
-    radial-gradient(ellipse 60% 100% at 0% 0%, rgba(61, 137, 132, 0.12), transparent 70%),
+    radial-gradient(ellipse 60% 100% at 0% 0%, rgba(37, 111, 162, 0.14), transparent 70%),
     linear-gradient(145deg, rgba(16, 31, 43, 0.72), rgba(8, 17, 25, 0.8));
   overflow: hidden;
 }
@@ -593,6 +597,7 @@ a { color: inherit; }
 /* ---------------------------------------------------------------- app shell */
 .app-shell {
   min-height: 100vh;
+  min-height: 100dvh;
   display: grid;
   grid-template-columns: 256px minmax(0, 1fr);
   background:
@@ -603,6 +608,7 @@ a { color: inherit; }
   position: sticky;
   top: 0;
   height: 100vh;
+  height: 100dvh;
   overflow-y: auto;
   display: flex;
   flex-direction: column;
@@ -766,7 +772,7 @@ a { color: inherit; }
 .text-btn:hover { color: var(--text); }
 .text-btn.danger { color: var(--coral); font-size: 10px; }
 .text-btn.danger:hover { color: #ffbcbc; }
-.mail-main { min-width: 0; display: flex; flex-direction: column; min-height: 100vh; }
+.mail-main { min-width: 0; display: flex; flex-direction: column; min-height: 100vh; min-height: 100dvh; }
 .mail-topbar {
   min-height: 76px;
   display: flex;

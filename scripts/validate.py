@@ -87,7 +87,7 @@ if any(key not in manifest for key in required):
 if manifest["path"] != "cosmic-mail/index.html":
     fail("cosmic-app.json path does not match Cosmic's planned apps/cosmic-mail placement")
 source = (ROOT / "app.js").read_text(encoding="utf-8")
-for marker in ("AES-GCM", "PBKDF2", "fetchWithTimeout", "lastPollByAccount", "pollAgain", "function downloadAttachment", "function attachmentRequestPath", "data-download-attachment", "function replyToMessage", "DUCKMAIL_DOMAIN", "function readProviderError", "function makeProviderError"):
+for marker in ("AES-GCM", "PBKDF2", "fetchWithTimeout", "lastPollByAccount", "pollAgain", "function downloadAttachment", "function attachmentRequestPath", "data-download-attachment", "function replyToMessage", "DUCKMAIL_DOMAIN", "function readProviderError", "function makeProviderError", "folder === 'starred'", "timeoutMs: 30000", "provider, 12000", "function ensureStorageAvailable", "storage-unavailable"):
     if marker not in source:
         fail(f"app.js is missing expected behavior: {marker}")
 if "local.length >= 3" not in source:
@@ -100,6 +100,10 @@ if ".reader-attachments" not in (ROOT / "styles.css").read_text(encoding="utf-8"
     fail("attachment download styles are missing")
 if 'name="theme-color" content="#2dccff"' not in index_path.read_text(encoding="utf-8"):
     fail("theme-color should use Cosmic cyan (#2dccff)")
+if 'data-folder="starred"' not in index_path.read_text(encoding="utf-8") or 'id="starred-count"' not in index_path.read_text(encoding="utf-8"):
+    fail("the Starred folder and its message count must be present")
+if "min-height: 100dvh" not in (ROOT / "styles.css").read_text(encoding="utf-8"):
+    fail("the app should use dynamic viewport sizing in embedded/mobile views")
 print("Cosmic Mail validation passed: "
       f"{len(known_ids)} unique HTML ids, {len(audit.resources)} local resources, "
       f"{len(audit.symbol_refs)} SVG references.")
