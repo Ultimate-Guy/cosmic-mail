@@ -87,9 +87,15 @@ if any(key not in manifest for key in required):
 if manifest["path"] != "cosmic-mail/index.html":
     fail("cosmic-app.json path does not match Cosmic's planned apps/cosmic-mail placement")
 source = (ROOT / "app.js").read_text(encoding="utf-8")
-for marker in ("AES-GCM", "PBKDF2", "fetchWithTimeout", "lastPollByAccount", "pollAgain", "function downloadAttachment", "function attachmentRequestPath", "data-download-attachment", "function replyToMessage"):
+for marker in ("AES-GCM", "PBKDF2", "fetchWithTimeout", "lastPollByAccount", "pollAgain", "function downloadAttachment", "function attachmentRequestPath", "data-download-attachment", "function replyToMessage", "DUCKMAIL_DOMAIN", "function readProviderError", "function makeProviderError"):
     if marker not in source:
         fail(f"app.js is missing expected behavior: {marker}")
+if "local.length >= 3" not in source:
+    fail("DuckMail address names must require at least 3 characters")
+if "local.length >= 2" in source:
+    fail("Obsolete 2-character address rule remains")
+if "pass.length < 6" not in source:
+    fail("Local vault passcode minimum must be 6 characters")
 if ".reader-attachments" not in (ROOT / "styles.css").read_text(encoding="utf-8"):
     fail("attachment download styles are missing")
 if 'name="theme-color" content="#2dccff"' not in index_path.read_text(encoding="utf-8"):

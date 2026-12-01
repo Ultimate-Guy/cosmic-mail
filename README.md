@@ -4,7 +4,10 @@ Cosmic Mail is a static, browser-based email client with a Cosmic-inspired inter
 
 ## Features
 
-- Create up to five receive-only addresses and switch between them.
+- Every new mailbox uses DuckMail's public `@duckmail.sbs` domain. Cosmic Mail does not silently switch to another domain.
+- DuckMail address names require at least 3 characters. The local encrypted-vault passcode requires at least 6 characters.
+
+- Create up to five receive-only @duckmail.sbs addresses and switch between them.
 - Refresh and automatically poll the active mailbox for incoming messages.
 - Browse the Inbox and Trash, search downloaded messages, and star messages.
 - Download incoming attachments through the authenticated provider API after clicking Download.
