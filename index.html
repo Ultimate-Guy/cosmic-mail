@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Cosmic Mail — Private email, free forever</title>
-<meta name="description" content="A Cosmic-themed, receive-only email client with an encrypted local mailbox and images blocked by default.">
+<meta name="description" content="A Cosmic-themed DuckMail inbox using @duckmail.sbs, with local encrypted storage.">
 <meta name="theme-color" content="#2dccff">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230a111b'/%3E%3Cpath d='M17 23h30v19a3 3 0 0 1-3 3H20a3 3 0 0 1-3-3V23Z' fill='none' stroke='%232dccff' stroke-width='3'/%3E%3Cpath d='m18 25 14 11 14-11' fill='none' stroke='%232dccff' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="styles.css?v=attachments-reply-v2">
-<script src="app.js?v=attachments-reply-v2" defer></script>
+<script src="app.js?v=duckmail-account-fix-v3" defer></script>
 </head>
 <body>
 
@@ -56,9 +56,9 @@
 
   <main id="top" class="auth-grid">
     <section class="hero" aria-labelledby="hero-title">
-      <span class="eyebrow">PRIVATE EMAIL · FREE FOREVER</span>
+      <span class="eyebrow">DUCKMAIL INBOX</span>
       <h1 id="hero-title">Private email,<br><em>without the watching.</em></h1>
-      <p class="tagline">A free inbox that receives real mail, keeps pictures hidden until you ask, and stays locked with your passcode. No ads in the app.</p>
+      <p class="tagline">A DuckMail mailbox that receives real mail, keeps pictures hidden until you ask, and stays locked with your passcode. No ads in the app.</p>
       <ul class="hero-points">
         <li><svg class="icon"><use href="#i-shield"/></svg><span><strong>No ads or ad-tech in this app</strong><small>This app adds no advertising or analytics scripts.</small></span></li>
         <li><svg class="icon"><use href="#i-image-off"/></svg><span><strong>Images stay hidden</strong><small>Nothing loads until you choose to show it.</small></span></li>
@@ -82,20 +82,20 @@
           <label class="field">
             <span>Your first address</span>
             <span class="address-field">
-              <input id="create-local" name="local" type="text" value="you" autocomplete="username" spellcheck="false" maxlength="24" aria-label="Your first address name">
-              <span id="create-domain" class="address-suffix">@provider domain</span>
+              <input id="create-local" name="local" type="text" value="you" autocomplete="username" spellcheck="false" minlength="3" maxlength="24" aria-label="Your first address name">
+              <span id="create-domain" class="address-suffix">@duckmail.sbs</span>
             </span>
           </label>
           <label class="field">
             <span>Create a passcode</span>
-            <input id="create-pass" name="pass" type="password" minlength="10" maxlength="128" autocomplete="new-password" placeholder="At least 10 characters" aria-describedby="create-pass-note">
+            <input id="create-pass" name="pass" type="password" minlength="6" maxlength="128" autocomplete="new-password" placeholder="At least 6 characters" aria-describedby="create-pass-note">
           </label>
           <label class="field">
             <span>Confirm passcode</span>
-            <input id="create-pass2" name="pass2" type="password" minlength="10" maxlength="128" autocomplete="new-password" placeholder="Type it again">
+            <input id="create-pass2" name="pass2" type="password" minlength="6" maxlength="128" autocomplete="new-password" placeholder="Type it again">
           </label>
           <p id="create-pass-note" class="fine">There is no recovery if you forget this passcode. It is the only key to this mailbox.</p>
-          <p id="domain-note" class="fine">Free inboxes use the mail provider's domain, not a domain owned by Cosmic. Sending is not part of the free plan.</p>
+          <p id="domain-note" class="fine">DuckMail mailboxes use the mail provider's domain, not a domain owned by Cosmic. DuckMail is currently receive-only.</p>
           <p id="create-error" class="form-error" role="alert"></p>
           <button class="primary-btn" type="submit">
             <span>Create my private inbox</span>
@@ -122,7 +122,7 @@
         </form>
 
         <div class="auth-card-foot">
-          <span><svg class="icon"><use href="#i-info"/></svg>Free inbox · real mail arrives here</span>
+          <span><svg class="icon"><use href="#i-info"/></svg>DuckMail mailbox · real mail arrives here</span>
           <span class="auth-foot-dot" aria-hidden="true"></span>
           <span>No advertising scripts.</span>
         </div>
@@ -178,8 +178,8 @@
 
   <footer class="site-foot">
     <div class="foot-brand"><span class="brand-mark small"><svg class="icon"><use href="#i-mail"/></svg></span><span>Cosmic <span class="brand-dot">Mail</span></span></div>
-    <p>A free inbox that receives real mail, hides pictures until you ask, and stays locked with your passcode. No ads in the app.</p>
-    <span class="foot-demo">Free inbox · real mail arrives here</span>
+    <p>A DuckMail mailbox that receives real mail, hides pictures until you ask, and stays locked with your passcode. No ads in the app.</p>
+    <span class="foot-demo">DuckMail mailbox · real mail arrives here</span>
   </footer>
 </div>
 
@@ -223,7 +223,7 @@
       <div class="current-address-wrap">
         <span class="current-dot" aria-hidden="true"></span>
         <div class="current-address-text">
-          <span class="current-label">Signed in as <span class="local-demo-tag">FREE INBOX</span></span>
+          <span class="current-label">Signed in as <span class="local-demo-tag">DUCKMAIL</span></span>
           <strong id="current-address">you@…</strong>
         </div>
         <button id="copy-address" class="icon-btn copy-btn" type="button" title="Copy address" aria-label="Copy address"><svg class="icon"><use href="#i-copy"/></svg></button>
@@ -281,13 +281,13 @@
     <div class="modal-icon"><svg class="icon"><use href="#i-plus"/></svg></div>
     <span class="eyebrow">ADD AN ADDRESS</span>
     <h2 id="new-address-title">Another quiet inbox.</h2>
-    <p class="modal-sub">You can keep up to five addresses open at once. This one gets its own real inbox on the free mail host.</p>
+    <p class="modal-sub">You can keep up to five addresses open at once. This one gets its own real inbox on the DuckMail.</p>
     <form id="new-address-form" novalidate>
       <label class="field">
         <span>New address</span>
         <span class="address-field">
-                        <input id="new-local" type="text" placeholder="work" autocomplete="off" spellcheck="false" maxlength="24" aria-label="New address name">
-              <span id="new-domain" class="address-suffix">@provider domain</span>
+                        <input id="new-local" type="text" placeholder="work" autocomplete="off" spellcheck="false" minlength="3" maxlength="24" aria-label="New address name">
+              <span id="new-domain" class="address-suffix">@duckmail.sbs</span>
         </span>
       </label>
       <p id="new-address-error" class="form-error" role="alert"></p>
@@ -304,13 +304,13 @@
     <div class="modal-icon"><svg class="icon"><use href="#i-shield"/></svg></div>
     <span class="eyebrow">PRIVACY</span>
     <h2 id="privacy-title">Private by default.</h2>
-    <p class="modal-sub">A free inbox that receives real mail, hides pictures until you ask, and stays locked with your passcode. No ads in the app.</p>
+    <p class="modal-sub">A DuckMail mailbox that receives real mail, hides pictures until you ask, and stays locked with your passcode. No ads in the app.</p>
     <ul class="privacy-list">
       <li><svg class="icon"><use href="#i-check"/></svg><span><strong>No ads or analytics in this app.</strong> Cosmic Mail does not add advertising or analytics scripts. This does not control what the external relay or email provider may log.</span></li>
       <li><svg class="icon"><use href="#i-info"/></svg><span><strong>Third-party mail services.</strong> New mailboxes use DuckMail through the configured relay; older saved mailboxes may use Mail.tm. Those services process connection data, mailbox details, and message content under their own policies. Do not use this app for sensitive or confidential email.</span></li>
       <li><svg class="icon"><use href="#i-check"/></svg><span><strong>Images are blocked.</strong> Pictures do not load until you choose to show them for a message.</span></li>
       <li><svg class="icon"><use href="#i-check"/></svg><span><strong>Encrypted on this device.</strong> Your mailbox is saved with a key derived from your passcode, not as readable mail.</span></li>
-      <li><svg class="icon"><use href="#i-info"/></svg><span><strong>How long mail stays.</strong> Real mail is handled by free mail partners: DuckMail for new addresses and Mail.tm for older ones. Retention is controlled by each provider and can change. Cosmic Mail tries to download messages into this browser's encrypted vault, but a message may expire or be removed before it is collected. Open the app regularly; this is not a guaranteed backup.</span></li>
+      <li><svg class="icon"><use href="#i-info"/></svg><span><strong>How long mail stays.</strong> Real mail is handled by DuckMails: DuckMail for new addresses and Mail.tm for older ones. Retention is controlled by each provider and can change. Cosmic Mail tries to download messages into this browser's encrypted vault, but a message may expire or be removed before it is collected. Open the app regularly; this is not a guaranteed backup.</span></li>
       <li><svg class="icon"><use href="#i-info"/></svg><span><strong>Sending and replies.</strong> The connected mailbox APIs support receiving and reading mail, not sending from these temporary addresses. Compose and Reply open a draft in your device's email app; that app sends using its own account, not your Cosmic Mail address.</span></li>
       <li><svg class="icon"><use href="#i-check"/></svg><span><strong>Attachments.</strong> Download buttons save message attachments to your device. Only open files from senders you trust.</span></li>
       <li><svg class="icon"><use href="#i-info"/></svg><span><strong>About the address.</strong> The free plan gives you an address on the partner's domain, not a Cosmic-owned domain, because null.com belongs to someone else.</span></li>
